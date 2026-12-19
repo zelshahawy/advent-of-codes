@@ -1,0 +1,131 @@
+<div id="airfield-example">
+  <style>
+    #airfield-example {
+      --wire: color-mix(in srgb, var(--foreground) 40%, var(--background));
+      --pin: color-mix(in srgb, var(--viz-series-1) 76%, var(--foreground));
+      --goal: color-mix(in srgb, var(--viz-series-2) 76%, var(--foreground));
+      --gap: clamp(70px, 12vw, 86px);
+    }
+    #airfield-example .air-layout {
+      display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+      gap: 12px clamp(16px, 6vw, 48px); padding: 8px 0 14px;
+    }
+    #airfield-example .air-map {
+      display:grid; grid-template-columns: 34px repeat(3,var(--gap));
+      grid-template-rows: 26px repeat(3,var(--gap));
+      justify-items:center; align-items:center;
+    }
+    #airfield-example .axis {font-size:13px; color:var(--muted-foreground)}
+    #airfield-example .net {
+      grid-area: 2 / 2 / 5 / 5; position:relative;
+      width: calc(2 * var(--gap)); height: calc(2 * var(--gap));
+      background: linear-gradient(var(--wire),var(--wire)) center / 2px 100% no-repeat,
+        linear-gradient(var(--wire),var(--wire)) center / 100% 2px no-repeat;
+    }
+    #airfield-example .net::before {
+      content:""; position:absolute; inset:-1px; border:2px solid var(--wire);
+    }
+    #airfield-example .lamp {
+      position:absolute; width:40px; height:40px; margin:-20px; border-radius:50%;
+      display:grid; place-items:center; font-size:17px; font-weight:500;
+      background:var(--background); box-shadow:0 0 0 1.5px var(--wire);
+    }
+    #airfield-example .pin {
+      background:color-mix(in srgb, var(--pin) 15%, var(--background));
+      box-shadow:0 0 0 2px var(--pin);
+    }
+    #airfield-example .target {
+      background:color-mix(in srgb, var(--goal) 16%, var(--background));
+      box-shadow:0 0 0 2px var(--goal); border-radius:10px;
+    }
+    #airfield-example .readings {width:min(100%,265px)}
+    #airfield-example .match {color:color-mix(in srgb, var(--green) 65%, var(--foreground)); font-weight:500}
+    #airfield-example .position {display:flex; justify-content:space-between; align-items:center; margin-top:12px}
+    #airfield-example .sample {display:inline-block; width:11px; height:11px; border-radius:3px; background:var(--goal); margin-right:6px}
+    #airfield-example .actions {display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  </style>
+  <div class="air-layout tabular-nums">
+    <div class="air-map" role="img" aria-label="Example grid">
+      <span class="axis">x →</span>
+      <span class="axis">10</span><span class="axis">11</span><span class="axis">12</span>
+      <span class="axis">20</span><span class="axis">21</span><span class="axis">22</span>
+      <div class="net"></div>
+    </div>
+    <div class="readings" aria-live="polite" aria-atomic="true">
+      <table class="table table-sm text-center">
+        <thead><tr><th>Light</th><th>Current</th><th>Goal</th><th><span class="sr-only">Match</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="position"><span><span class="sample"></span>Light 7</span><strong></strong></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn" data-move="turn"><i data-lucide="rotate-cw" aria-hidden="true"></i> Rotate 90°</button>
+    <button type="button" class="btn" data-move="flip"><i data-lucide="flip-horizontal-2" aria-hidden="true"></i> Flip left/right</button>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById("airfield-example");
+      const net = root.querySelector(".net");
+      const original = [4,9,2,1,6,5,3,8,7];
+      const turn = [6,3,0,7,4,1,8,5,2];
+      const flip = [2,1,0,5,4,3,8,7,6];
+      const goals = [1,6,2];
+      const lamps = original.map((_,i) => {
+        const node = document.createElement("span");
+        node.className = "lamp";
+        node.style.left = (i%3)*50+"%";
+        node.style.top = Math.floor(i/3)*50+"%";
+        net.append(node);
+        return node;
+      });
+      let grid;
+      function coords(i) {return "(" + (10+i%3) + ", " + (20+Math.floor(i/3)) + ")"}
+      function render(move) {
+        lamps.forEach((node,i) => {
+          const id = grid[i];
+          node.className = "lamp" + (id<=3 ? " pin" : id===7 ? " target" : "");
+          node.textContent = id;
+        });
+        root.querySelector(".air-map").setAttribute("aria-label","Columns x 10 to 12. " +
+          [0,1,2].map(r => "Row y " + (20+r) + ", lights " + grid.slice(3*r,3*r+3).join(", ")).join(". "));
+        root.querySelector("tbody").innerHTML = goals.map((goal,i) => {
+          const current = grid.indexOf(i+1);
+          const status = current === goal ? '<span class="match" aria-label="Matched">✓</span>' : '<span aria-label="Unmatched">–</span>';
+          return "<tr><td>"+(i+1)+"</td><td>"+coords(current)+"</td><td>"+coords(goal)+"</td><td>"+status+"</td></tr>";
+        }).join("");
+        root.querySelector(".position strong").textContent = coords(grid.indexOf(7));
+        if (!move || !net.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const timing = {duration:340,easing:"ease-in-out"};
+        if (move==="turn") {
+          net.animate([{transform:"rotate(-90deg)"},{transform:"rotate(0deg)"}],timing);
+          lamps.forEach(node => node.animate([{transform:"rotate(90deg)"},{transform:"rotate(0deg)"}],timing));
+        } else {
+          net.animate([{transform:"scaleX(-1)"},{transform:"scaleX(1)"}],timing);
+          lamps.forEach(node => node.animate([{transform:"scaleX(-1)"},{transform:"scaleX(-1)",offset:0.499},{transform:"scaleX(1)",offset:0.501},{transform:"scaleX(1)"}],timing));
+        }
+      }
+      function restore(state) {
+        const saved = state?.modelContent?.exampleGrid;
+        grid = original;
+        for (let i=0;i<8;i++) {
+          if (Array.isArray(saved) && saved.length===9 && grid.every((id,j)=>id===saved[j])) break;
+          grid = (i%4===3 ? flip : turn).map(j=>grid[j]);
+        }
+        if (!Array.isArray(saved) || saved.length!==9 || !grid.every((id,j)=>id===saved[j])) grid = original;
+        render();
+      }
+      root.querySelectorAll("button[data-move]").forEach(button => button.addEventListener("click", () => {
+        const move = button.dataset.move;
+        grid = (move==="turn" ? turn : flip).map(j=>grid[j]);
+        render(move);
+        window.openai?.setWidgetState?.({modelContent:{exampleGrid:grid},privateContent:null}).catch(()=>{});
+      }));
+      restore(window.openai?.widgetState);
+      window.addEventListener("openai:set_globals",event=>{
+        const globals = event.detail?.globals;
+        if (globals && "widgetState" in globals) restore(globals.widgetState);
+      });
+    })();
+  </script>
+</div>
